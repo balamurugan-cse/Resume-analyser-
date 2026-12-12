@@ -1,0 +1,6 @@
+{
+  "name": "ResumeIQ – AI Resume Analyzer & Career Assistant",
+  "description": "Production-ready AI resume analyzer, job description matcher, skill gap tracker, PDF report generator, and career roadmap assistant powered by Google Gemini and Firebase.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

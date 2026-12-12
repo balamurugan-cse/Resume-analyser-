@@ -1,0 +1,319 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user settings and verified account metadata isolated per UID.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "emailVerified": {
+          "type": "boolean"
+        },
+        "preferredModel": {
+          "type": "string",
+          "enum": ["gemini-4-hydrogen", "gemini-4-neon", "gemini-3.5-flash-lite"],
+          "maxLength": 64
+        },
+        "themePreference": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "maxLength": 16
+        },
+        "targetRole": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "displayName", "email", "emailVerified", "preferredModel", "themePreference", "targetRole", "createdAt", "updatedAt"]
+    },
+    "ResumeDocument": {
+      "title": "ResumeDocument",
+      "description": "Uploaded PDF/DOCX resume metadata, Firebase Storage pointer, verbatim extracted text, and user-verified fields.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "mimeType": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "fileSize": {
+          "type": "number"
+        },
+        "storagePath": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "downloadUrl": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "rawText": {
+          "type": "string",
+          "minLength": 30,
+          "maxLength": 50000
+        },
+        "extractedData": {
+          "type": "object"
+        },
+        "verifiedByUser": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "fileName", "mimeType", "fileSize", "storagePath", "downloadUrl", "rawText", "extractedData", "verifiedByUser", "createdAt", "updatedAt"]
+    },
+    "ResumeAnalysisDocument": {
+      "title": "ResumeAnalysisDocument",
+      "description": "Structured Gemini AI resume critique, explicit vs inferred skills, and ATS readability heuristic.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeFileName": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "modelUsed": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "result": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "resumeId", "resumeFileName", "modelUsed", "result", "createdAt"]
+    },
+    "JobMatchDocument": {
+      "title": "JobMatchDocument",
+      "description": "Saved resume-to-job-description comparison with compatibility score and skill gap breakdown.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeFileName": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "jobTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "companyName": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "jobDescription": {
+          "type": "string",
+          "minLength": 40,
+          "maxLength": 30000
+        },
+        "modelUsed": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "result": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "resumeId", "resumeFileName", "jobTitle", "companyName", "jobDescription", "modelUsed", "result", "createdAt"]
+    },
+    "CareerRoadmapDocument": {
+      "title": "CareerRoadmapDocument",
+      "description": "Personalized career improvement roadmap and checkable milestones grounded in user resume and job target.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeFileName": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "jobMatchId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "targetRole": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 160
+        },
+        "modelUsed": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "result": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "resumeId", "resumeFileName", "targetRole", "modelUsed", "result", "createdAt", "updatedAt"]
+    },
+    "ReportRecord": {
+      "title": "ReportRecord",
+      "description": "Log of generated PDF reports and user-confirmed SMTP email deliveries.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "resumeId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "analysisId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "jobMatchId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "roadmapId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "deliveryType": {
+          "type": "string",
+          "enum": ["pdf-download", "email-report", "email-job-match", "email-confirmation"],
+          "maxLength": 40
+        },
+        "recipientEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "deliveryStatus": {
+          "type": "string",
+          "enum": ["generated", "sent", "failed"],
+          "maxLength": 32
+        },
+        "messageId": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "errorMessage": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "resumeId", "analysisId", "title", "deliveryType", "deliveryStatus", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile and preferences strictly isolated to the authenticated owner."
+    },
+    "/users/{userId}/resumes/{resumeId}": {
+      "schema": { "$ref": "#/entities/ResumeDocument" },
+      "description": "User's uploaded and verified resume records linked to private Firebase Storage files."
+    },
+    "/users/{userId}/analyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/ResumeAnalysisDocument" },
+      "description": "User's Gemini AI resume evaluation records."
+    },
+    "/users/{userId}/jobMatches/{matchId}": {
+      "schema": { "$ref": "#/entities/JobMatchDocument" },
+      "description": "User's saved job description comparisons."
+    },
+    "/users/{userId}/roadmaps/{roadmapId}": {
+      "schema": { "$ref": "#/entities/CareerRoadmapDocument" },
+      "description": "User's personalized career improvement roadmaps and milestone progress."
+    },
+    "/users/{userId}/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/ReportRecord" },
+      "description": "User's PDF export and SMTP email delivery history."
+    }
+  }
+}

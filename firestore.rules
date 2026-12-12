@@ -1,0 +1,396 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable Hardened Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function resumeExistsForUser(userId, resumeId) {
+      return exists(/databases/$(database)/documents/users/$(userId)/resumes/$(resumeId));
+    }
+
+    // Validation Blueprint: UserProfile
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'displayName',
+          'email',
+          'emailVerified',
+          'preferredModel',
+          'themePreference',
+          'targetRole',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'displayName',
+          'email',
+          'emailVerified',
+          'preferredModel',
+          'themePreference',
+          'targetRole',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.emailVerified is bool
+        && data.preferredModel is string && data.preferredModel.size() <= 64
+        && (data.preferredModel == 'gemini-4-hydrogen' || data.preferredModel == 'gemini-4-neon' || data.preferredModel == 'gemini-3.5-flash-lite')
+        && data.themePreference is string && data.themePreference.size() <= 16
+        && (data.themePreference == 'light' || data.themePreference == 'dark')
+        && data.targetRole is string && data.targetRole.size() <= 140
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ResumeDocument
+    function isValidResume(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'fileName',
+          'mimeType',
+          'fileSize',
+          'storagePath',
+          'downloadUrl',
+          'rawText',
+          'extractedData',
+          'verifiedByUser',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'fileName',
+          'mimeType',
+          'fileSize',
+          'storagePath',
+          'downloadUrl',
+          'rawText',
+          'extractedData',
+          'verifiedByUser',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.userId)
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 240
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 160
+        && data.fileSize is number && data.fileSize > 0 && data.fileSize <= 5242880
+        && data.storagePath is string && data.storagePath.size() >= 1 && data.storagePath.size() <= 400
+        && data.downloadUrl is string && data.downloadUrl.size() <= 2000
+        && data.rawText is string && data.rawText.size() >= 30 && data.rawText.size() <= 50000
+        && data.extractedData is map
+        && data.verifiedByUser is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ResumeAnalysisDocument
+    function isValidAnalysis(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'resumeId',
+          'resumeFileName',
+          'modelUsed',
+          'result',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'resumeId',
+          'resumeFileName',
+          'modelUsed',
+          'result',
+          'createdAt'
+        ])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.resumeId)
+        && data.resumeFileName is string && data.resumeFileName.size() >= 1 && data.resumeFileName.size() <= 240
+        && data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 64
+        && data.result is map
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: JobMatchDocument
+    function isValidJobMatch(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'resumeId',
+          'resumeFileName',
+          'jobTitle',
+          'companyName',
+          'jobDescription',
+          'modelUsed',
+          'result',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'resumeId',
+          'resumeFileName',
+          'jobTitle',
+          'companyName',
+          'jobDescription',
+          'modelUsed',
+          'result',
+          'createdAt'
+        ])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.resumeId)
+        && data.resumeFileName is string && data.resumeFileName.size() >= 1 && data.resumeFileName.size() <= 240
+        && data.jobTitle is string && data.jobTitle.size() >= 2 && data.jobTitle.size() <= 160
+        && data.companyName is string && data.companyName.size() <= 160
+        && data.jobDescription is string && data.jobDescription.size() >= 40 && data.jobDescription.size() <= 30000
+        && data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 64
+        && data.result is map
+        && data.createdAt is timestamp;
+    }
+
+    // Validation Blueprint: CareerRoadmapDocument
+    function isValidRoadmap(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'resumeId',
+          'resumeFileName',
+          'targetRole',
+          'modelUsed',
+          'result',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'resumeId',
+          'resumeFileName',
+          'jobMatchId',
+          'targetRole',
+          'modelUsed',
+          'result',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.resumeId)
+        && data.resumeFileName is string && data.resumeFileName.size() >= 1 && data.resumeFileName.size() <= 240
+        && (!('jobMatchId' in data) || (data.jobMatchId is string && data.jobMatchId.size() <= 128))
+        && data.targetRole is string && data.targetRole.size() >= 2 && data.targetRole.size() <= 160
+        && data.modelUsed is string && data.modelUsed.size() >= 1 && data.modelUsed.size() <= 64
+        && data.result is map
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation Blueprint: ReportRecord
+    function isValidReport(data, userId) {
+      return data.keys().hasAll([
+          'userId',
+          'resumeId',
+          'analysisId',
+          'title',
+          'deliveryType',
+          'deliveryStatus',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'userId',
+          'resumeId',
+          'analysisId',
+          'jobMatchId',
+          'roadmapId',
+          'title',
+          'deliveryType',
+          'recipientEmail',
+          'deliveryStatus',
+          'messageId',
+          'errorMessage',
+          'createdAt'
+        ])
+        && data.userId == userId
+        && data.userId == request.auth.uid
+        && isValidId(data.resumeId)
+        && data.analysisId is string && data.analysisId.size() <= 128
+        && (!('jobMatchId' in data) || (data.jobMatchId is string && data.jobMatchId.size() <= 128))
+        && (!('roadmapId' in data) || (data.roadmapId is string && data.roadmapId.size() <= 128))
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.deliveryType is string && data.deliveryType.size() <= 40
+        && (data.deliveryType == 'pdf-download' || data.deliveryType == 'email-report' || data.deliveryType == 'email-job-match' || data.deliveryType == 'email-confirmation')
+        && (!('recipientEmail' in data) || (data.recipientEmail is string && data.recipientEmail.size() <= 200))
+        && data.deliveryStatus is string && data.deliveryStatus.size() <= 32
+        && (data.deliveryStatus == 'generated' || data.deliveryStatus == 'sent' || data.deliveryStatus == 'failed')
+        && (!('messageId' in data) || (data.messageId is string && data.messageId.size() <= 200))
+        && (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 500))
+        && data.createdAt is timestamp;
+    }
+
+    // Collection: /users/{userId}
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'email',
+          'emailVerified',
+          'preferredModel',
+          'themePreference',
+          'targetRole',
+          'updatedAt'
+        ]);
+      allow delete: if isVerifiedOwner(userId) && isValidId(userId);
+
+      // Subcollection: /users/{userId}/resumes/{resumeId}
+      match /resumes/{resumeId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(resumeId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(resumeId)
+          && isValidResume(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(resumeId)
+          && isValidResume(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'extractedData',
+            'verifiedByUser',
+            'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(resumeId);
+      }
+
+      // Subcollection: /users/{userId}/analyses/{analysisId}
+      match /analyses/{analysisId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(analysisId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(analysisId)
+          && isValidAnalysis(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId)
+          && resumeExistsForUser(userId, incoming().resumeId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(analysisId);
+      }
+
+      // Subcollection: /users/{userId}/jobMatches/{matchId}
+      match /jobMatches/{matchId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(matchId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(matchId)
+          && isValidJobMatch(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId)
+          && resumeExistsForUser(userId, incoming().resumeId);
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(matchId);
+      }
+
+      // Subcollection: /users/{userId}/roadmaps/{roadmapId}
+      match /roadmaps/{roadmapId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(roadmapId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(roadmapId)
+          && isValidRoadmap(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && resumeExistsForUser(userId, incoming().resumeId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(roadmapId)
+          && isValidRoadmap(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().resumeId == existing().resumeId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'result',
+            'updatedAt'
+          ])
+          && parentUserExists(userId);
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(roadmapId);
+      }
+
+      // Subcollection: /users/{userId}/reports/{reportId}
+      match /reports/{reportId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(reportId);
+        allow list: if isOwner(userId) && isValidId(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(reportId)
+          && isValidReport(incoming(), userId)
+          && incoming().createdAt == request.time
+          && parentUserExists(userId)
+          && (incoming().resumeId == 'confirmation' || resumeExistsForUser(userId, incoming().resumeId));
+        allow update: if false;
+        allow delete: if isVerifiedOwner(userId) && isValidId(userId) && isValidId(reportId);
+      }
+    }
+  }
+}
